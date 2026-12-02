@@ -1,0 +1,146 @@
+{
+ "summary": {
+  "old": {
+   "bilabial_seal_rate": 0.353,
+   "jaw_vowel_minus_consonant": 0.008,
+   "jaw_lag_ms": 30.0,
+   "jaw_corr": 0.432,
+   "jaw_max": 0.377
+  },
+  "new": {
+   "bilabial_seal_rate": 1.0,
+   "jaw_vowel_minus_consonant": 0.174,
+   "jaw_lag_ms": 3.34,
+   "jaw_corr": 0.727,
+   "jaw_max": 0.538
+  },
+  "duration_vs_whisper_word_onset_ms_mean": 60.3
+ },
+ "rows": [
+  {
+   "text": "Good evening. Welcome to my castle, my friend.",
+   "heard": "Good evening. Welcome to my castle, my friend.",
+   "words": 8,
+   "duration_vs_whisper_word_onset_ms": {
+    "mean": 53.6,
+    "p95": 107.0
+   },
+   "old": {
+    "bilabials": 3,
+    "bilabial_seal_rate": 0.667,
+    "jaw_vowel_minus_consonant": -0.007,
+    "jaw_lag_ms": 150.0,
+    "jaw_corr": 0.348,
+    "jaw_max": 0.342
+   },
+   "new": {
+    "bilabials": 3,
+    "bilabial_seal_rate": 1.0,
+    "jaw_vowel_minus_consonant": 0.144,
+    "jaw_lag_ms": 0.0,
+    "jaw_corr": 0.783,
+    "jaw_max": 0.533
+   }
+  },
+  {
+   "text": "Bob bought a big blue map of Peru, maybe by mistake.",
+   "heard": "Bob bought a big blue map of Peru, maybe by mistake.",
+   "words": 11,
+   "duration_vs_whisper_word_onset_ms": {
+    "mean": 54.5,
+    "p95": 162.8
+   },
+   "old": {
+    "bilabials": 12,
+    "bilabial_seal_rate": 0.5,
+    "jaw_vowel_minus_consonant": 0.041,
+    "jaw_lag_ms": 33.3,
+    "jaw_corr": 0.512,
+    "jaw_max": 0.432
+   },
+   "new": {
+    "bilabials": 12,
+    "bilabial_seal_rate": 1.0,
+    "jaw_vowel_minus_consonant": 0.173,
+    "jaw_lag_ms": 0.0,
+    "jaw_corr": 0.731,
+    "jaw_max": 0.578
+   }
+  },
+  {
+   "text": "Please remember, the moon is brightest when the night is quiet.",
+   "heard": "Please remember, the moon is brightest when the night is quiet.",
+   "words": 11,
+   "duration_vs_whisper_word_onset_ms": {
+    "mean": 63.0,
+    "p95": 141.0
+   },
+   "old": {
+    "bilabials": 5,
+    "bilabial_seal_rate": 0.6,
+    "jaw_vowel_minus_consonant": 0.028,
+    "jaw_lag_ms": 16.7,
+    "jaw_corr": 0.373,
+    "jaw_max": 0.337
+   },
+   "new": {
+    "bilabials": 5,
+    "bilabial_seal_rate": 1.0,
+    "jaw_vowel_minus_consonant": 0.197,
+    "jaw_lag_ms": 0.0,
+    "jaw_corr": 0.789,
+    "jaw_max": 0.554
+   }
+  },
+  {
+   "text": "I have lived for a very long time, and I have seen many beautiful things.",
+   "heard": "I have lived for a very long time, and I have seen many beautiful things.",
+   "words": 15,
+   "duration_vs_whisper_word_onset_ms": {
+    "mean": 74.6,
+    "p95": 212.5
+   },
+   "old": {
+    "bilabials": 3,
+    "bilabial_seal_rate": 0.0,
+    "jaw_vowel_minus_consonant": 0.017,
+    "jaw_lag_ms": 33.3,
+    "jaw_corr": 0.502,
+    "jaw_max": 0.464
+   },
+   "new": {
+    "bilabials": 3,
+    "bilabial_seal_rate": 1.0,
+    "jaw_vowel_minus_consonant": 0.202,
+    "jaw_lag_ms": 0.0,
+    "jaw_corr": 0.659,
+    "jaw_max": 0.541
+   }
+  },
+  {
+   "text": "Would you like to hear about the old stories of the mountains?",
+   "heard": "Would you like to hear about the old stories of the mountains?",
+   "words": 12,
+   "duration_vs_whisper_word_onset_ms": {
+    "mean": 55.9,
+    "p95": 140.0
+   },
+   "old": {
+    "bilabials": 2,
+    "bilabial_seal_rate": 0.0,
+    "jaw_vowel_minus_consonant": -0.039,
+    "jaw_lag_ms": -83.3,
+    "jaw_corr": 0.425,
+    "jaw_max": 0.309
+   },
+   "new": {
+    "bilabials": 2,
+    "bilabial_seal_rate": 1.0,
+    "jaw_vowel_minus_consonant": 0.156,
+    "jaw_lag_ms": 16.7,
+    "jaw_corr": 0.675,
+    "jaw_max": 0.482
+   }
+  }
+ ]
+}

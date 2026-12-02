@@ -20,3 +20,8 @@ UnrealProject/Plugins/*/Intermediate/
 .DS_Store
 # Third-party Fab MetaHuman assets (licensed, ~1.5 GB): install with scripts/ue/install_metahuman.sh
 UnrealProject/Content/CharacterAssemblies/
+third_party/
+# Demo recordings: large, kept locally (GitHub's per-file limit is 100 MB)
+*.mp4
+*.webm
+docs/media/*/events.json

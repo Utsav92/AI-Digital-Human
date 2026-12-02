@@ -135,7 +135,8 @@ void ADHGameMode::BeginPlay()
 	}
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
-		if (!IsRunningDedicatedServer() && GEngine && GEngine->GameViewport)
+		// -DHNoHud: the browser page (/avatar) draws subtitles and state itself when Pixel Streaming.
+		if (!IsRunningDedicatedServer() && GEngine && GEngine->GameViewport && !FParse::Param(FCommandLine::Get(), TEXT("DHNoHud")))
 		{
 			Hud = CreateWidget<UDHHudWidget>(PC, UDHHudWidget::StaticClass());
 			Hud->AddToViewport();

@@ -48,6 +48,7 @@ class Settings(BaseSettings):
 
     # --- persona --- (English only: ASR is pinned to English, TTS voices are English)
     default_persona: str = "assistant"
+    default_voice_gender: str = "male"  # Kokoro am_michael; "female" = af_heart
 
     # --- privacy ---
     allow_cloud_audio: bool = False  # never send mic audio to a cloud provider unless true

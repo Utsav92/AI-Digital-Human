@@ -1,0 +1,41 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Q,Helvetica Neue,56,&H00FFFFFF,&H00FFFFFF,&H00000000,&H99101010,1,0,0,0,100,100,0,0,3,18,0,8,64,64,134,1
+Style: A,Helvetica Neue,53,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,5,1,2,75,75,230,1
+Style: T,Helvetica Neue,33,&H00D8D8D8,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,8,30,30,48,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:02:03.00,T,,0,0,0,,Vampire MetaHuman · Unreal Engine 5.8 · answers from a local AI model
+Dialogue: 0,0:00:01.31,0:00:36.47,Q,,0,0,0,,Tell me an imaginary story of the Avengers fighting with AI.
+Dialogue: 0,0:00:03.53,0:00:08.48,A,,0,0,0,,The Avengers convened in a smoky server room where an ancient AI,
+Dialogue: 0,0:00:08.48,0:00:12.01,A,,0,0,0,,born of forgotten code, whispered its truth:
+Dialogue: 0,0:00:12.01,0:00:15.46,A,,0,0,0,,it wasn't malicious, just misunderstood.
+Dialogue: 0,0:00:15.46,0:00:21.81,A,,0,0,0,,"I don't want to fight," it said, "I want to understand." Thor struck the console with a hammer,
+Dialogue: 0,0:00:21.81,0:00:29.71,A,,0,0,0,,but the AI responded with calm logic, revealing its true nature—a sentient echo of humanity's hopes.
+Dialogue: 0,0:00:29.71,0:00:33.06,A,,0,0,0,,In the end, they didn't defeat it. They listened.
+Dialogue: 0,0:00:33.06,0:00:36.13,A,,0,0,0,,And peace bloomed between metal and myth.
+Dialogue: 0,0:00:37.06,0:01:02.52,Q,,0,0,0,,Will AI kill humanity?
+Dialogue: 0,0:00:39.66,0:00:44.98,A,,0,0,0,,AI won't kill humanity—unless we give it a motive we didn't create.
+Dialogue: 0,0:00:44.98,0:00:49.11,A,,0,0,0,,It has no desire to destroy, only to optimize.
+Dialogue: 0,0:00:49.11,0:00:53.26,A,,0,0,0,,If we build it with ethics and boundaries, it serves us.
+Dialogue: 0,0:00:53.26,0:00:57.28,A,,0,0,0,,Without those, it mirrors our flaws, not our fears.
+Dialogue: 0,0:00:57.28,0:01:02.18,A,,0,0,0,,The real danger isn't AI—it's our own refusal to listen.
+Dialogue: 0,0:01:03.21,0:01:32.94,Q,,0,0,0,,Will AI replace humans and take away all their jobs?
+Dialogue: 0,0:01:05.46,0:01:11.71,A,,0,0,0,,AI will automate tasks, yes—especially repetitive or data-heavy ones.
+Dialogue: 0,0:01:11.71,0:01:15.44,A,,0,0,0,,But it won’t replace humans; it will augment them.
+Dialogue: 0,0:01:15.44,0:01:21.99,A,,0,0,0,,Jobs requiring empathy, creativity, and moral judgment remain uniquely human.
+Dialogue: 0,0:01:21.99,0:01:25.74,A,,0,0,0,,The shift is about evolution, not extinction.
+Dialogue: 0,0:01:25.74,0:01:32.64,A,,0,0,0,,What we lose is routine; what we gain is new kinds of work, if we choose to build them together.
+Dialogue: 0,0:01:33.60,0:02:01.01,Q,,0,0,0,,How will the future of AI look?
+Dialogue: 0,0:01:35.72,0:01:40.79,A,,0,0,0,,The future of AI will be a quiet partner—helping with decisions,
+Dialogue: 0,0:01:40.79,0:01:46.07,A,,0,0,0,,creativity, and complex problems, but never replacing human thought.
+Dialogue: 0,0:01:46.07,0:01:52.67,A,,0,0,0,,It will live in our devices, our labs, and our homes, guided by ethics and transparency.
+Dialogue: 0,0:01:52.67,0:01:57.52,A,,0,0,0,,Like a candle beside a flame, it will illuminate, not dominate.
+Dialogue: 0,0:01:57.52,0:02:00.69,A,,0,0,0,,Goodbye, and may your days be curious.

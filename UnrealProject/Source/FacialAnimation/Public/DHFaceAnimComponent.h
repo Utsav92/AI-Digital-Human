@@ -30,7 +30,7 @@ public:
 
 	/** Global multiplier on lip-sync curves (some faces need a little more or less mouth). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DigitalHuman|Face", meta = (ClampMin = 0, ClampMax = 2))
-	float LipSyncGain = 1.7f; // tuned on the Vampire: 1.0 peaked at jawOpen 0.18, visibly under-articulated
+	float LipSyncGain = 1.0f; // backend curves are final values (coarticulated, exact phoneme timing)
 
 	/** Seconds to blend lip-sync in/out at utterance boundaries. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DigitalHuman|Face")

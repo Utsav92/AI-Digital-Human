@@ -20,12 +20,13 @@ class TTSChunk:
     sample_rate: int
     text: str
     phonemes: str | None = None  # IPA when the engine exposes it (drives lip-sync)
+    segments: list | None = None  # exact (start_s, end_s, phoneme) timing when the engine predicts durations
 
 
 class TTSProvider(Protocol):
     name: str
 
-    def synthesize(self, text: str, voice: str | None = None, gender: str = "female") -> Iterator[TTSChunk]: ...
+    def synthesize(self, text: str, voice: str | None = None, gender: str = "male") -> Iterator[TTSChunk]: ...
 
 
 KOKORO_VOICES = {"female": "af_heart", "male": "am_michael"}
@@ -52,15 +53,19 @@ class KokoroTTS:
         for _ in self.synthesize("Hello."):
             pass
 
-    def synthesize(self, text: str, voice: str | None = None, gender: str = "female") -> Iterator[TTSChunk]:
+    def synthesize(self, text: str, voice: str | None = None, gender: str = "male") -> Iterator[TTSChunk]:
+        from backend.facial_animation.visemes import segments_from_durations
         pipe = self._pipeline()
         with self._lock:
-            results = list(pipe(text, voice=voice or KOKORO_VOICES.get(gender, "af_heart"), speed=1.0))
+            results = list(pipe(text, voice=voice or KOKORO_VOICES.get(gender, KOKORO_VOICES["male"]), speed=1.0))
         for r in results:
             if r.audio is None:
                 continue
+            segs = None
+            if r.pred_dur is not None and r.phonemes:
+                segs = segments_from_durations(r.phonemes, r.pred_dur, pipe.model.vocab)
             yield TTSChunk(audio=r.audio.detach().cpu().numpy().astype(np.float32), sample_rate=24000,
-                           text=r.graphemes, phonemes=r.phonemes)
+                           text=r.graphemes, phonemes=r.phonemes, segments=segs)
 
 
 def make_tts(provider: str = "kokoro", device: str = "cpu") -> TTSProvider:

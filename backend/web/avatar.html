@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Human</title>
+<style>
+:root { --bg:#0b0d12; --panel:#141821; --line:#262c38; --ink:#e8ecf2; --mute:#8a93a3; --accent:#7aa7ff; --rec:#ff5a52; --ok:#46c46a; }
+* { box-sizing:border-box }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system, system-ui, sans-serif }
+.app { display:grid; grid-template-columns:minmax(0,1fr) 340px; height:100vh }
+@media (max-width: 860px) { .app { grid-template-columns:1fr; grid-template-rows:auto 1fr; height:auto; min-height:100vh } }
+.stage { position:relative; background:#000; display:flex; align-items:center; justify-content:center; min-height:56vw; overflow:hidden }
+@media (min-width: 861px) { .stage { min-height:0 } }
+video { width:100%; height:100%; object-fit:contain; background:#000 }
+.overlay { position:absolute; inset:0; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; text-align:center; padding:16px; color:var(--mute); background:rgba(0,0,0,.6) }
+.overlay[hidden] { display:none }
+.subtitle { position:absolute; left:16px; right:16px; bottom:22px; text-align:center; font-size:20px; text-shadow:0 2px 6px #000, 0 0 2px #000; pointer-events:none; min-height:1.5em }
+.badge { position:absolute; top:12px; left:12px; padding:4px 10px; border-radius:999px; background:rgba(0,0,0,.55); font-size:12px; text-transform:capitalize; border:1px solid rgba(255,255,255,.12) }
+.badge::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--mute); margin-right:6px; vertical-align:0 }
+.badge[data-s="listening"]::before { background:var(--ok) } .badge[data-s="speaking"]::before { background:var(--accent) }
+.badge[data-s="thinking"]::before, .badge[data-s="processing"]::before { background:#e8b84a }
+aside { display:flex; flex-direction:column; border-left:1px solid var(--line); background:var(--panel); min-height:0 }
+@media (max-width: 860px) { aside { border-left:0; border-top:1px solid var(--line) } }
+.controls { display:flex; flex-wrap:wrap; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line) }
+button { background:#1c2230; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 12px; font:inherit; cursor:pointer }
+button:hover { border-color:#3a4356 } button.on { border-color:var(--rec); color:var(--rec) }
+button.primary { background:var(--accent); color:#0b0d12; border-color:transparent; font-weight:600 }
+.log { flex:1; overflow:auto; padding:14px 16px; display:flex; flex-direction:column; gap:8px; min-height:200px }
+.msg { padding:8px 10px; border-radius:8px; background:#1a1f2b; max-width:92% } .msg.u { align-self:flex-end; background:#22314f }
+.msg.sys { background:none; color:var(--mute); font-size:12px; padding:0 }
+.partial { color:var(--mute); padding:0 16px; min-height:1.4em }
+form { display:flex; gap:8px; padding:12px 16px 16px } input { flex:1; min-width:0; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit }
+.note { color:var(--mute); font-size:12px; padding:0 16px 14px }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="badge" id="state" data-s="offline">connecting</div>
+    <div class="subtitle" id="subtitle"></div>
+    <div class="overlay" id="overlay"><div id="overlayText">Connecting to the avatar…</div></div>
+  </section>
+  <aside>
+    <div class="controls">
+      <button id="sound" class="primary">Enable sound</button>
+      <button id="mic">Start mic</button>
+      <button id="stop">Stop speaking</button>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="partial" id="partial"></div>
+    <form id="f"><input id="t" placeholder="Type a message…" autocomplete="off"><button>Send</button></form>
+    <div class="note">You are talking to an AI-generated character. Speech is processed on this computer.</div>
+  </aside>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const video = $("video");
+function log(cls, text) { const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text; $("log").append(d); $("log").scrollTop = 1e9; }
+function overlay(text) { $("overlay").hidden = !text; if (text) $("overlayText").textContent = text; }
+
+// ------------------------------------------------------------- Pixel Streaming (WebRTC video + audio)
+let ps, pc, psConfig = {}, retry;
+function psConnect() {
+  clearTimeout(retry);
+  ps = new WebSocket(`ws://${location.host}/ps/player`);
+  ps.onmessage = (e) => onSignal(JSON.parse(e.data));
+  ps.onclose = () => { teardown(); overlay("Waiting for the Unreal avatar to start streaming…"); retry = setTimeout(psConnect, 2000); };
+}
+const psSend = (m) => ps && ps.readyState === 1 && ps.send(JSON.stringify(m));
+function teardown() { if (pc) { pc.close(); pc = null; } }
+async function onSignal(m) {
+  switch (m.type) {
+    case "config": psConfig = m.peerConnectionOptions || {}; psSend({ type: "listStreamers" }); break;
+    case "streamerList":
+      if (m.ids && m.ids.length) psSend({ type: "subscribe", streamerId: m.ids[0] });
+      else { overlay("Waiting for the Unreal avatar to start streaming…"); retry = setTimeout(() => psSend({ type: "listStreamers" }), 2000); }
+      break;
+    case "subscribeFailed": retry = setTimeout(() => psSend({ type: "listStreamers" }), 2000); break;
+    case "offer": {
+      teardown();
+      pc = new RTCPeerConnection(psConfig);
+      pc.ontrack = (e) => { if (!video.srcObject) video.srcObject = new MediaStream(); video.srcObject.addTrack(e.track); video.play().catch(() => {}); };
+      pc.onicecandidate = (e) => e.candidate && psSend({ type: "iceCandidate", candidate: e.candidate.toJSON() });
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") overlay("");
+        if (pc.connectionState === "failed") { overlay("Stream connection failed — retrying…"); ps.close(); }
+      };
+      pc.ondatachannel = () => {};
+      video.srcObject = null;
+      await pc.setRemoteDescription({ type: "offer", sdp: m.sdp });
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      psSend({ type: "answer", sdp: answer.sdp });
+      break;
+    }
+    case "iceCandidate": if (pc && m.candidate) pc.addIceCandidate(m.candidate).catch(() => {}); break;
+  }
+}
+$("sound").onclick = () => { video.muted = !video.muted; video.play().catch(() => {}); $("sound").textContent = video.muted ? "Enable sound" : "Mute"; $("sound").classList.toggle("primary", video.muted); };
+
+// ------------------------------------------------------------- conversation (attached to the Unreal session)
+let ws, sid = "00000000-0000-0000-0000-000000000000", sessionBytes = new Uint8Array(16), seq = 0;
+function uuidBytes(u) { const h = u.replace(/-/g, ""); const b = new Uint8Array(16); for (let i = 0; i < 16; i++) b[i] = parseInt(h.substr(i * 2, 2), 16); return b; }
+function send(type, data = {}) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, session_id: sid, seq: ++seq, ts: Date.now(), data })); }
+function packAudio(int16) {
+  const buf = new ArrayBuffer(36 + int16.byteLength), v = new DataView(buf);
+  [65, 68, 72, 49].forEach((c, i) => v.setUint8(i, c));
+  v.setUint8(4, 1); v.setUint8(5, 0); v.setUint16(6, 0, true); v.setUint32(8, ++seq, true);
+  v.setBigUint64(12, BigInt(Date.now()), true); new Uint8Array(buf, 20, 16).set(sessionBytes);
+  new Uint8Array(buf, 36).set(new Uint8Array(int16.buffer)); return buf;
+}
+function setState(s) { $("state").textContent = s; $("state").dataset.s = s; }
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws?attach=avatar`);
+  ws.onopen = () => send("session_init", {});
+  ws.onclose = () => { setState("reconnecting"); setTimeout(connect, 1500); };
+  ws.onmessage = (e) => typeof e.data === "string" && onJson(JSON.parse(e.data));
+}
+setInterval(() => send("heartbeat"), 4000);
+function onJson(m) {
+  const d = m.data || {};
+  switch (m.type) {
+    case "session_ready":
+      if (d.session_id) { sid = d.session_id; sessionBytes = uuidBytes(sid); }
+      if (d.attached) setState(d.avatar_online ? (d.state || "idle") : "avatar offline");
+      break;
+    case "heartbeat_ack": if (d.avatar_online === false) setState("avatar offline"); else if ($("state").dataset.s === "avatar offline") send("session_init", {}); break;
+    case "state": setState(d.state); if (d.state === "listening") $("subtitle").textContent = ""; break;
+    case "transcript_partial": $("partial").textContent = "… " + d.text; break;
+    case "transcript_final": $("partial").textContent = ""; log("u", d.text); break;
+    case "llm_token": $("subtitle").textContent = d.text_so_far; break;
+    case "llm_done": log("a", d.text); break;
+    case "error": log("sys", d.message || d.code); break;
+  }
+}
+
+// ------------------------------------------------------------- microphone (echo-cancelled, 16 kHz int16)
+const WORKLET = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.acc=[];this.pos=0}
+process(i){const x=i[0][0];if(!x)return true;for(;this.pos<x.length;this.pos+=this.r)this.acc.push(x[Math.floor(this.pos)]);this.pos-=x.length;
+if(this.acc.length>=1600){const o=new Int16Array(this.acc.length);for(let k=0;k<o.length;k++)o[k]=Math.max(-1,Math.min(1,this.acc[k]))*32767;this.port.postMessage(o,[o.buffer]);this.acc=[]}return true}}
+registerProcessor("p",P)`;
+let ctx, micStream, micNode;
+$("mic").onclick = async () => {
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; micNode && micNode.disconnect(); $("mic").textContent = "Start mic"; $("mic").classList.remove("on"); return; }
+  if (video.muted) $("sound").click();
+  ctx = ctx || new AudioContext(); await ctx.resume();
+  try { micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+  catch (e) { log("sys", "Microphone not available: " + e.message); return; }
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+  micNode = new AudioWorkletNode(ctx, "p"); ctx.createMediaStreamSource(micStream).connect(micNode);
+  micNode.port.onmessage = (e) => { if (ws.readyState === 1) ws.send(packAudio(e.data)); };
+  send("config", { mic_enabled: true, mode: "continuous" });
+  $("mic").textContent = "Stop mic"; $("mic").classList.add("on");
+};
+$("stop").onclick = () => send("interrupt");
+$("f").onsubmit = (e) => { e.preventDefault(); if (video.muted) $("sound").click(); const t = $("t").value.trim(); if (t) { log("u", t); send("text_input", { text: t }); } $("t").value = ""; };
+
+psConnect(); connect();
+</script>
+</body>
+</html>

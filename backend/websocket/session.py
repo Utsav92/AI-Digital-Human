@@ -27,6 +27,7 @@ from backend.facial_animation.visemes import lipsync
 from backend.monitoring.metrics import METRICS, Stopwatch
 from backend.speech_recognition.asr import is_probable_hallucination
 from backend.speech_recognition.vad import UtteranceSegmenter
+from backend.websocket.bridge import BRIDGE
 from backend.websocket.protocol import (BinaryKind, MsgType, envelope, pack_binary, parse_envelope,
                                         unpack_binary)
 
@@ -87,7 +88,7 @@ class Session:
         self.sid = uuid.uuid4()
         self.seq = 0
         self.out: asyncio.Queue = asyncio.Queue(maxsize=512)
-        self.cfg = {"persona": settings.default_persona, "mode": "continuous", "barge_in": True, "voice_gender": "female", "mic_enabled": True}
+        self.cfg = {"persona": settings.default_persona, "mode": "continuous", "barge_in": True, "voice_gender": settings.default_voice_gender, "mic_enabled": True}
         self.mem = WorkingMemory()
         self.seg = UtteranceSegmenter(threshold=settings.vad_threshold, min_speech_ms=settings.vad_min_speech_ms,
                                       min_silence_ms=settings.vad_min_silence_ms,
@@ -106,6 +107,7 @@ class Session:
         self.last_heartbeat = time.time()
         self.tasks: list[asyncio.Task] = []
         self.closed = False
+        self.client = ""  # "unreal" for the avatar; its events are mirrored to attached browsers
 
     # ---------------------------------------------------------------- transport
     def _next_seq(self) -> int:
@@ -118,6 +120,8 @@ class Session:
             METRICS.incr("dropped_messages")
             return
         await self.out.put(msg)
+        if self.client == "unreal":
+            BRIDGE.mirror(msg)
 
     async def send_audio(self, pcm16: bytes, stream_id: int, last: bool) -> None:
         await self.out.put(pack_binary(BinaryKind.TTS_AUDIO, self.sid, self._next_seq(), pcm16, stream_id, last))
@@ -155,6 +159,7 @@ class Session:
         if self.closed:
             return
         self.closed = True
+        BRIDGE.unregister(self)
         await self._cancel_response("disconnect", notify=False)
         self.store.put(self.sid, self.mem, self.cfg)
         for t in self.tasks:
@@ -189,6 +194,11 @@ class Session:
             if txt:
                 await self._cancel_response("new_input")
                 await self._start_response(txt, Stopwatch())
+        elif t == MsgType.SAY.value:
+            txt = str(d.get("text", "")).strip()[:4000]
+            if txt:
+                await self._cancel_response("new_input")
+                await self._say(txt)
         elif t == MsgType.PTT_START.value:
             await self._cancel_response("ptt")
             self.ptt_active, self.ptt_buf = True, []
@@ -224,6 +234,9 @@ class Session:
                     self.sid, (self.mem, self.cfg) = old, hit
                     resumed = True
         await self._apply_config(d.get("config", {}), announce=False)
+        self.client = str(d.get("client", ""))[:32]
+        if self.client == "unreal":
+            BRIDGE.register(self)
         await self.send(MsgType.SESSION_READY, {
             "session_id": str(self.sid), "resumed": resumed, "config": self.cfg,
             "input_audio": {"sample_rate": 16000, "format": "pcm_s16le", "channels": 1},
@@ -353,7 +366,13 @@ class Session:
         self.cancel_evt = asyncio.Event()
         self.response_task = asyncio.create_task(self._respond(sw, self.cancel_evt))
 
-    async def _respond(self, sw: Stopwatch, cancel: asyncio.Event) -> None:
+    async def _say(self, text: str) -> None:
+        """Speak a fixed line (scripted demos, announcements): same TTS + lip-sync path, no LLM."""
+        self.mem.add("user", "[scripted line requested]")
+        self.cancel_evt = asyncio.Event()
+        self.response_task = asyncio.create_task(self._respond(Stopwatch(), self.cancel_evt, script=text))
+
+    async def _respond(self, sw: Stopwatch, cancel: asyncio.Event, script: str | None = None) -> None:
         system = system_prompt(self.cfg["persona"])
         messages = list(self.mem.turns)
         seg = StreamSegmenter()
@@ -364,8 +383,13 @@ class Session:
         sw.mark("llm_start")
         shown = ""
         try:
-            async for tok in self.svc.llm.stream(messages, system, cancel):
-                if "llm_first_token" not in sw.marks:
+            async def scripted():
+                for w in script.split(" "):
+                    yield w + " "
+
+            source = scripted() if script is not None else self.svc.llm.stream(messages, system, cancel)
+            async for tok in source:
+                if "llm_first_token" not in sw.marks and script is None:
                     METRICS.observe("llm_ttft_ms", sw.mark("llm_first_token") - sw.marks["llm_start"])
                 for kind, val in seg.feed(tok):
                     if kind == "sentence":
@@ -389,7 +413,8 @@ class Session:
             reply = " ".join(spoken)
             sw.mark("llm_done")
             await self.send(MsgType.LLM_DONE, {"text": reply, "llm_ms": round(sw.marks["llm_done"] - sw.marks["llm_start"]),
-                                               "provider": self.svc.llm.name, "model": self.svc.llm.model})
+                                               "provider": "script" if script is not None else self.svc.llm.name,
+                                               "model": None if script is not None else self.svc.llm.model})
             await tts_q.put(None)
             await tts_task
             if reply:
@@ -431,7 +456,7 @@ class Session:
                 self.stream_id = (self.stream_id + 1) & 0xFFFF
                 sid = self.stream_id
                 self.active_streams.add(sid)
-                visemes, curves = lipsync(ch.audio, ch.sample_rate, ch.phonemes)
+                visemes, curves = lipsync(ch.audio, ch.sample_rate, ch.phonemes, segments=ch.segments)
                 dur = ch.audio.size / ch.sample_rate
                 await self.send(MsgType.TTS_START, {"stream_id": sid, "sample_rate": ch.sample_rate, "text": ch.text,
                                                     "provider": prov.name,

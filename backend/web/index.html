@@ -30,11 +30,12 @@ small { color:var(--mute) }
 <body>
 <header>
   <h1>Digital Human Console</h1>
+  <a href="/avatar" style="color:var(--accent)">Open 3D avatar view →</a>
   <button id="mic">Start mic</button>
   <span id="rec">● mic live</span>
   <label>Mode <select id="mode"><option value="continuous">Continuous</option><option value="ptt">Push-to-talk (hold Space)</option></select></label>
   <label>Persona <select id="persona"></select></label>
-  <label>Voice <select id="gender"><option>female</option><option>male</option></select></label>
+  <label>Voice <select id="gender"><option>male</option><option>female</option></select></label>
   <button id="stop">Stop speaking</button>
   <small>You are talking to an AI-generated character. Audio is processed locally unless a cloud provider is configured.</small>
 </header>

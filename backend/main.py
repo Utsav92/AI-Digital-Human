@@ -6,7 +6,10 @@ Endpoints:
   GET  /health        liveness + provider description
   GET  /metrics       measured latency percentiles (p50/p95/p99)
   GET  /              browser debug client (mic + subtitles + 2D mouth preview)
-  WS   /ws            the conversation protocol (docs/PROTOCOL.md)
+  GET  /avatar        browser view of the Unreal avatar (Pixel Streaming video + mic/text into its session)
+  WS   /ws            the conversation protocol (docs/PROTOCOL.md); ?attach=avatar joins the Unreal session
+  WS   /ps/streamer   Pixel Streaming signalling, Unreal side
+  WS   /ps/player     Pixel Streaming signalling, browser side
 """
 from __future__ import annotations
 
@@ -22,6 +25,8 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from backend.config.settings import get_settings
 from backend.monitoring.metrics import METRICS
+from backend.streaming.signalling import SignallingHub
+from backend.websocket.bridge import BRIDGE
 from backend.websocket.session import Session, SessionStore
 
 logging.basicConfig(level=os.environ.get("ADH_LOG_LEVEL", "INFO"), format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -53,11 +58,13 @@ async def _loop_lag_probe(period: float = 0.02) -> None:
 
 
 app = FastAPI(title="AI Digital Human backend", lifespan=lifespan)
+PS_HUB = SignallingHub()
 
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "providers": app.state.services.describe()}
+    return {"ok": True, "providers": app.state.services.describe(),
+            "avatar_online": BRIDGE.avatar is not None, "pixel_streaming": PS_HUB.describe()}
 
 
 @app.get("/metrics")
@@ -68,6 +75,11 @@ async def metrics():
 @app.get("/")
 async def index():
     return FileResponse(WEB / "index.html")
+
+
+@app.get("/avatar")
+async def avatar_page():
+    return FileResponse(WEB / "avatar.html")
 
 
 def _authorized(ws: WebSocket) -> bool:
@@ -85,12 +97,42 @@ async def ws_endpoint(ws: WebSocket):
         await ws.close(code=4401, reason="unauthorized")
         return
     await ws.accept()
+    if ws.query_params.get("attach") == "avatar":
+        try:
+            await BRIDGE.run_viewer(ws)
+        except Exception as e:
+            log.info("avatar viewer ended: %s", e)
+        return
     sess = Session(ws, app.state.services, app.state.settings, app.state.store)
     log.info("session %s connected from %s", sess.sid, ws.client)
     try:
         await sess.run()
     except Exception as e:  # connection drops surface here
         log.info("session %s ended: %s", sess.sid, e)
+
+
+@app.websocket("/ps/streamer")
+async def ps_streamer(ws: WebSocket):
+    if not _authorized(ws):
+        await ws.close(code=4401, reason="unauthorized")
+        return
+    await ws.accept()
+    try:
+        await PS_HUB.run_streamer(ws)
+    except Exception as e:
+        log.info("pixel streaming streamer ended: %s", e)
+
+
+@app.websocket("/ps/player")
+async def ps_player(ws: WebSocket):
+    if not _authorized(ws):
+        await ws.close(code=4401, reason="unauthorized")
+        return
+    await ws.accept()
+    try:
+        await PS_HUB.run_player(ws)
+    except Exception as e:
+        log.info("pixel streaming player ended: %s", e)
 
 
 def main() -> None:

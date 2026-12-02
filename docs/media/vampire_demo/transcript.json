@@ -1,0 +1,44 @@
+[
+ {
+  "question": "Which MetaHuman are you using?",
+  "answer": "I'm the Vampire MetaHuman you gave me, the vampire package from Fab. I'm rendered in Unreal Engine 5.8 on your Mac, and a local Python backend listens, thinks and speaks for me.",
+  "asked_at_s": 1.51,
+  "ended_at_s": 17.77
+ },
+ {
+  "question": "What languages do you speak?",
+  "answer": "Only English. You asked to keep English and no other language, so speech recognition is pinned to English, the voice is English only, and the other languages were removed.",
+  "asked_at_s": 18.9,
+  "ended_at_s": 33.81
+ },
+ {
+  "question": "How did you import the vampire?",
+  "answer": "The engine's automatic importer stripped my materials and left me flat grey. So the package was unpacked into the project exactly as shipped, and my skin, eyes and cape came back.",
+  "asked_at_s": 34.86,
+  "ended_at_s": 50.39
+ },
+ {
+  "question": "Why couldn't I see you lip syncing on the website?",
+  "answer": "At first the website only drew a flat mouth, because I live inside Unreal. Now Unreal streams my picture and voice with Pixel Streaming, so you can watch me and talk to me right in the browser.",
+  "asked_at_s": 51.45,
+  "ended_at_s": 68.0
+ },
+ {
+  "question": "Your lip sync was not accurate. What changed?",
+  "answer": "The old lip sync guessed the timing and skipped some vowels. Now it uses the exact length of every sound from the voice model, so my lips close on p, b and m, and my mouth moves on time.",
+  "asked_at_s": 69.24,
+  "ended_at_s": 85.26
+ },
+ {
+  "question": "Why do you sound like a man now?",
+  "answer": "You said my voice sounded female, because the session defaulted to a female voice. It now uses a male voice called Michael.",
+  "asked_at_s": 86.42,
+  "ended_at_s": 97.72
+ },
+ {
+  "question": "Can you make a two minute demo video?",
+  "answer": "This is it. Every answer is spoken by me, with live lip sync from the stream. Thank you for watching, and goodnight.",
+  "asked_at_s": 98.94,
+  "ended_at_s": 109.6
+ }
+]

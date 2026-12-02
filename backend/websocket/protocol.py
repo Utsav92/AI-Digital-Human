@@ -47,6 +47,7 @@ class MsgType(str, enum.Enum):
     SESSION_INIT = "session_init"
     CONFIG = "config"  # change language / persona / mode at runtime
     TEXT_INPUT = "text_input"  # typed message instead of speech
+    SAY = "say"  # speak this exact line (scripted demo / announcement), bypassing the LLM
     PTT_START = "ptt_start"
     PTT_END = "ptt_end"
     INTERRUPT = "interrupt"  # explicit stop button

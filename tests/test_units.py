@@ -46,7 +46,9 @@ def test_validate_directive():
 
 
 def test_ipa_to_visemes():
-    assert ipa_to_visemes("həlˈoʊ") == ["sil", "E", "nn", "oh", "ou"]
+    assert ipa_to_visemes("həlˈoʊ") == ["hh", "E", "nn", "oh", "ou"]
+    assert ipa_to_visemes("həlˈO") == ["hh", "E", "nn", "oh", "ou"]  # Kokoro diphthong letter
+    assert ipa_to_visemes("mˈI") == ["PP", "aa", "ih"]
     assert ipa_to_visemes("mɑm")[0] == "PP"
 
 
@@ -65,3 +67,25 @@ def test_lipsync_shapes_and_silence():
     assert np.abs(np.diff(jaw)).max() < 0.2  # smoothed: no snapping
     vis2, _ = lipsync(audio, sr, ipa=None)  # audio-only fallback
     assert any(v["v"] != "sil" for v in vis2)
+
+
+def test_segments_from_durations_and_bilabial_seal():
+    from backend.facial_animation.visemes import segments_from_durations
+    vocab = {c: i for i, c in enumerate(" ˈbɑmæp")}
+    ph = "bˈɑb mˈæp"
+    durs = [10, 2, 1, 6, 2, 1, 3, 1, 6, 3, 4]  # BOS + 9 symbols + EOS
+    segs = segments_from_durations(ph, durs, vocab, shift_frames=3)
+    assert [c for _, _, c in segs] == ["b", "ɑ", "b", " ", "m", "æ", "p"]
+    assert abs(segs[0][0] - 7 * 0.025) < 1e-9            # BOS minus onset shift
+    assert abs(segs[1][0] - 9 * 0.025) < 1e-9            # stress mark time folds into the vowel
+    sr = 24000
+    audio = (0.2 * np.sin(np.arange(int(sr * 1.2)) * 0.05)).astype(np.float32)
+    _, curves = lipsync(audio, sr, segments=segs, lead_s=0.0)
+    f = np.array(curves["frames"]); n = curves["names"]
+    jaw, press = f[:, n.index("jawOpen")], f[:, n.index("mouthPressLeft")]
+    for s, e, c in segs:
+        sl = slice(int(s * 60), int(np.ceil(e * 60)))
+        if c in "bmp":
+            assert (jaw[sl] <= 0.05).any() and (press[sl] >= 0.5).any(), c
+        if c in "ɑæ":
+            assert jaw[sl].max() > 0.3, c

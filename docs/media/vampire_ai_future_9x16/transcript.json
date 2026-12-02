@@ -1,0 +1,26 @@
+[
+ {
+  "question": "Tell me an imaginary story of the Avengers fighting with AI.",
+  "answer": "The Avengers convened in a smoky server room where an ancient AI, born of forgotten code, whispered its truth: it wasn't malicious, just misunderstood. \"I don't want to fight,\" it said, \"I want to understand.\" Thor struck the console with a hammer, but the AI responded with calm logic, revealing its true nature\u2014a sentient echo of humanity's hopes. In the end, they didn't defeat it. They listened. And peace bloomed between metal and myth.",
+  "asked_at_s": 1.51,
+  "ended_at_s": 36.17
+ },
+ {
+  "question": "Will AI kill humanity?",
+  "answer": "AI won't kill humanity\u2014unless we give it a motive we didn't create. It has no desire to destroy, only to optimize. If we build it with ethics and boundaries, it serves us. Without those, it mirrors our flaws, not our fears. The real danger isn't AI\u2014it's our own refusal to listen.",
+  "asked_at_s": 37.26,
+  "ended_at_s": 62.22
+ },
+ {
+  "question": "Will AI replace humans and take away all their jobs?",
+  "answer": "AI will automate tasks, yes\u2014especially repetitive or data-heavy ones. But it won\u2019t replace humans; it will augment them. Jobs requiring empathy, creativity, and moral judgment remain uniquely human. The shift is about evolution, not extinction. What we lose is routine; what we gain is new kinds of work, if we choose to build them together.",
+  "asked_at_s": 63.41,
+  "ended_at_s": 92.64
+ },
+ {
+  "question": "How will the future of AI look?",
+  "answer": "The future of AI will be a quiet partner\u2014helping with decisions, creativity, and complex problems, but never replacing human thought. It will live in our devices, our labs, and our homes, guided by ethics and transparency. Like a candle beside a flame, it will illuminate, not dominate. Goodbye, and may your days be curious.",
+  "asked_at_s": 93.8,
+  "ended_at_s": 120.71
+ }
+]

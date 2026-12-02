@@ -1,0 +1,10 @@
+[
+ {"q": "Tell me an imaginary story of the Avengers fighting with AI.",
+  "style": "Tell an original short story of about 75 words, 5 or 6 sentences, with a clear ending; no tags"},
+ {"q": "Will AI kill humanity?",
+  "style": "Answer honestly and calmly in about 50 words, 3 or 4 sentences"},
+ {"q": "Will AI replace humans and take away all their jobs?",
+  "style": "Answer honestly in about 50 words, 3 or 4 sentences"},
+ {"q": "How will the future of AI look?",
+  "style": "Answer in about 50 words, 3 or 4 sentences, and end with a short goodbye to the viewers"}
+]
