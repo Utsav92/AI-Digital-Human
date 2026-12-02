@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Human Console</title>
+<style>
+:root { --bg:#0d1117; --panel:#161b22; --ink:#e6edf3; --mute:#8b949e; --accent:#58a6ff; --rec:#f85149; --ok:#3fb950; }
+* { box-sizing:border-box }
+body { margin:0; font:14px/1.45 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+header { display:flex; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid #30363d; flex-wrap:wrap }
+header h1 { font-size:15px; margin:0 12px 0 0 }
+button, select { background:var(--panel); color:var(--ink); border:1px solid #30363d; border-radius:6px; padding:6px 10px; font:inherit }
+button.on { border-color:var(--rec); color:var(--rec) }
+#rec { display:none; color:var(--rec); font-weight:600 } #rec.on { display:inline }
+main { display:grid; grid-template-columns: 320px 1fr; gap:16px; padding:16px }
+@media (max-width: 760px) { main { grid-template-columns: 1fr } }
+.panel { background:var(--panel); border:1px solid #30363d; border-radius:8px; padding:12px }
+#state { font-size:18px; font-weight:600; text-transform:capitalize }
+#face { width:100%; aspect-ratio:1; display:block }
+#log { height:46vh; overflow:auto; white-space:pre-wrap }
+.u { color:var(--accent) } .a { color:var(--ink) } .sys { color:var(--mute); font-size:12px }
+#partial { color:var(--mute); min-height:1.4em }
+#subtitle { font-size:18px; min-height:2.8em; margin-top:8px }
+pre { font-size:12px; color:var(--mute); overflow:auto; max-height:30vh; margin:0 }
+form { display:flex; gap:8px; margin-top:8px } input { flex:1; background:#0d1117; color:var(--ink); border:1px solid #30363d; border-radius:6px; padding:6px }
+small { color:var(--mute) }
+</style>
+</head>
+<body>
+<header>
+  <h1>Digital Human Console</h1>
+  <button id="mic">Start mic</button>
+  <span id="rec">● mic live</span>
+  <label>Mode <select id="mode"><option value="continuous">Continuous</option><option value="ptt">Push-to-talk (hold Space)</option></select></label>
+  <label>Persona <select id="persona"></select></label>
+  <label>Voice <select id="gender"><option>female</option><option>male</option></select></label>
+  <button id="stop">Stop speaking</button>
+  <small>You are talking to an AI-generated character. Audio is processed locally unless a cloud provider is configured.</small>
+</header>
+<main>
+  <section class="panel">
+    <div id="state">offline</div>
+    <canvas id="face" width="300" height="300"></canvas>
+    <div id="subtitle"></div>
+    <pre id="metrics"></pre>
+  </section>
+  <section class="panel">
+    <div id="partial"></div>
+    <div id="log"></div>
+    <form id="f"><input id="t" placeholder="Type instead of speaking…" autocomplete="off"><button>Send</button></form>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let ws, sid = null, seq = 0, sessionBytes = new Uint8Array(16), ctx, micNode, micStream, playHead = 0;
+const streams = new Map();   // stream_id -> {rate, startAt, curves, nodes:[]}
+let resumeId = null;
+try { resumeId = sessionStorage.getItem("adh_sid"); } catch (e) {}
+
+function log(cls, text) { const d = document.createElement("div"); d.className = cls; d.textContent = text; $("log").append(d); $("log").scrollTop = 1e9; }
+function send(type, data = {}) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, session_id: sid, seq: ++seq, ts: Date.now(), data })); }
+function uuidBytes(u) { const h = u.replace(/-/g, ""); const b = new Uint8Array(16); for (let i = 0; i < 16; i++) b[i] = parseInt(h.substr(i * 2, 2), 16); return b; }
+function packAudio(int16) {
+  const buf = new ArrayBuffer(36 + int16.byteLength), v = new DataView(buf);
+  [65, 68, 72, 49].forEach((c, i) => v.setUint8(i, c));
+  v.setUint8(4, 1); v.setUint8(5, 0); v.setUint16(6, 0, true); v.setUint32(8, ++seq, true);
+  v.setBigUint64(12, BigInt(Date.now()), true); new Uint8Array(buf, 20, 16).set(sessionBytes);
+  new Uint8Array(buf, 36).set(new Uint8Array(int16.buffer)); return buf;
+}
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`); ws.binaryType = "arraybuffer";
+  ws.onopen = () => send("session_init", { resume_session_id: resumeId, config: cfg() });
+  ws.onclose = () => { $("state").textContent = "reconnecting"; setTimeout(connect, 1500); };
+  ws.onmessage = (e) => typeof e.data === "string" ? onJson(JSON.parse(e.data)) : onAudio(e.data);
+}
+function cfg() { return { mode: $("mode").value, persona: $("persona").value || "assistant", voice_gender: $("gender").value, mic_enabled: true }; }
+setInterval(() => send("heartbeat"), 4000);
+
+function onJson(m) {
+  const d = m.data;
+  switch (m.type) {
+    case "session_ready":
+      sid = d.session_id; sessionBytes = uuidBytes(sid); try { sessionStorage.setItem("adh_sid", sid); } catch (e) {}
+      if (d.personas && !$("persona").options.length) d.personas.forEach(p => $("persona").add(new Option(p, p)));
+      if (d.providers) log("sys", `providers: ${JSON.stringify(d.providers)}${d.resumed ? "\n(resumed previous session)" : ""}`);
+      break;
+    case "state": $("state").textContent = d.state + (d.reason ? ` (${d.reason})` : "");
+      if (d.state === "interrupted") stopPlayback(d.stop_stream_ids || []); break;
+    case "transcript_partial": $("partial").textContent = "… " + d.text; break;
+    case "transcript_final": $("partial").textContent = ""; log("u", `You: ${d.text}`); break;
+    case "llm_token": $("subtitle").textContent = d.text_so_far; break;
+    case "llm_done": log("a", `Avatar: ${d.text}`); break;
+    case "tts_start": streams.set(d.stream_id, { rate: d.sample_rate, startAt: null, curves: null, nodes: [], text: d.text }); break;
+    case "face_curves": { const s = streams.get(d.stream_id); if (s) s.curves = d; break; }
+    case "expression": log("sys", `expression: ${d.name}`); break;
+    case "body_command": log("sys", `gesture: ${d.name}`); break;
+    case "metrics": $("metrics").textContent = "last turn (ms from end of speech):\n" + JSON.stringify(d.turn, null, 1); break;
+    case "error": log("sys", `error ${d.code}: ${d.message}`); break;
+  }
+}
+
+function onAudio(buf) {
+  const v = new DataView(buf), sidN = v.getUint16(6, true), last = v.getUint8(5) & 1;
+  const s = streams.get(sidN); if (!s || !ctx) return;
+  const pcm = new Int16Array(buf.slice(36)), f = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+  const ab = ctx.createBuffer(1, f.length, s.rate); ab.copyToChannel(f, 0);
+  const src = ctx.createBufferSource(); src.buffer = ab; src.connect(ctx.destination);
+  const at = Math.max(ctx.currentTime + 0.05, playHead);
+  if (s.startAt === null) s.startAt = at;
+  src.start(at); playHead = at + ab.duration; s.nodes.push(src);
+  if (last) src.onended = () => send("playback_status", { stream_id: sidN, status: "finished" });
+}
+function stopPlayback(ids) { for (const id of ids) { const s = streams.get(id); if (s) s.nodes.forEach(n => { try { n.stop(); } catch (e) {} }); streams.delete(id); } playHead = 0; }
+
+// --- 2D mouth preview driven by the same ARKit curves the Unreal client uses
+function drawFace() {
+  const c = $("face").getContext("2d"), W = 300; c.clearRect(0, 0, W, W);
+  let jaw = 0, funnel = 0, stretch = 0, close = 0;
+  if (ctx) for (const s of streams.values()) {
+    if (s.startAt === null || !s.curves) continue;
+    const t = ctx.currentTime - s.startAt, f = Math.floor(t * s.curves.fps);
+    if (f >= 0 && f < s.curves.frames.length) { const fr = s.curves.frames[f], n = s.curves.names;
+      jaw = fr[n.indexOf("jawOpen")]; funnel = fr[n.indexOf("mouthFunnel")] + fr[n.indexOf("mouthPucker")];
+      stretch = fr[n.indexOf("mouthStretchLeft")]; close = fr[n.indexOf("mouthClose")]; }
+  }
+  c.fillStyle = "#2d333b"; c.beginPath(); c.ellipse(150, 150, 110, 135, 0, 0, 7); c.fill();
+  c.fillStyle = "#e6edf3"; const blink = (Date.now() % 4200) < 120 ? 1 : 12;
+  c.beginPath(); c.ellipse(110, 115, 14, blink, 0, 0, 7); c.ellipse(190, 115, 14, blink, 0, 0, 7); c.fill();
+  const w = 48 * (1 + stretch * 0.6 - funnel * 0.45), h = 4 + 52 * jaw * (1 - close);
+  c.fillStyle = "#f85149"; c.beginPath(); c.ellipse(150, 205, Math.max(w, 10), Math.max(h, 2), 0, 0, 7); c.fill();
+  requestAnimationFrame(drawFace);
+}
+requestAnimationFrame(drawFace);
+
+// --- microphone: browser AEC + noise suppression, downsampled to 16 kHz int16
+const WORKLET = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.acc=[];this.pos=0}
+process(i){const x=i[0][0];if(!x)return true;for(;this.pos<x.length;this.pos+=this.r)this.acc.push(x[Math.floor(this.pos)]);this.pos-=x.length;
+if(this.acc.length>=1600){const o=new Int16Array(this.acc.length);for(let k=0;k<o.length;k++)o[k]=Math.max(-1,Math.min(1,this.acc[k]))*32767;this.port.postMessage(o,[o.buffer]);this.acc=[]}return true}}
+registerProcessor("p",P)`;
+let pttDown = false;
+$("mic").onclick = async () => {
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; $("mic").textContent = "Start mic"; $("mic").classList.remove("on"); $("rec").classList.remove("on"); return; }
+  ctx = ctx || new AudioContext();
+  await ctx.resume();
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+  micNode = new AudioWorkletNode(ctx, "p"); ctx.createMediaStreamSource(micStream).connect(micNode);
+  micNode.port.onmessage = (e) => { if (ws.readyState === 1 && ($("mode").value === "continuous" || pttDown)) ws.send(packAudio(e.data)); };
+  $("mic").textContent = "Stop mic"; $("mic").classList.add("on"); $("rec").classList.add("on");
+};
+addEventListener("keydown", (e) => { if (e.code === "Space" && $("mode").value === "ptt" && !pttDown && document.activeElement !== $("t")) { pttDown = true; send("ptt_start"); e.preventDefault(); } });
+addEventListener("keyup", (e) => { if (e.code === "Space" && pttDown) { pttDown = false; send("ptt_end"); } });
+["mode", "persona", "gender"].forEach(id => $(id).onchange = () => send("config", cfg()));
+$("stop").onclick = () => send("interrupt");
+$("f").onsubmit = (e) => { e.preventDefault(); ctx = ctx || new AudioContext(); ctx.resume(); const t = $("t").value.trim(); if (t) { log("u", "You: " + t); send("text_input", { text: t }); } $("t").value = ""; };
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+ "scenario": "interrupt",
+ "providers": {
+  "asr": {
+   "provider": "mlx_whisper",
+   "model": "mlx-community/whisper-large-v3-turbo"
+  },
+  "llm": {
+   "provider": "mlx",
+   "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+   "local": true
+  },
+  "tts": "kokoro",
+  "language": "en",
+  "vision": null,
+  "load_times": {
+   "asr_s": 0.92,
+   "llm_s": 1.95,
+   "tts_s": 2.91
+  }
+ },
+ "turns": [],
+ "interrupt": {
+  "interrupted": true,
+  "stop_stream_ids": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "barge_audio_start_to_interrupt_ms": 205,
+  "note": "includes VAD min-speech (200-250 ms) by design",
+  "new_question_asr": [
+   "Stop! Actually, what time zone is Tokyo in?"
+  ],
+  "new_reply": "Tokyo is in Japan Standard Time (JST), which is UTC+9."
+ }
+}

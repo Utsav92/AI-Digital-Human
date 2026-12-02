@@ -1,0 +1,46 @@
+{
+ "scenario": "basic",
+ "providers": {
+  "asr": {
+   "provider": "mlx_whisper",
+   "model": "mlx-community/whisper-large-v3-turbo"
+  },
+  "llm": {
+   "provider": "mlx",
+   "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+   "local": true
+  },
+  "tts": "kokoro",
+  "language": "en",
+  "vision": null,
+  "load_times": {
+   "asr_s": 0.84,
+   "llm_s": 1.88,
+   "tts_s": 3.08
+  }
+ },
+ "turns": [
+  {
+   "input_language": "en",
+   "input_text": "Hi! What is the capital of France?",
+   "input_mode": "speech",
+   "asr_text": "Hi, what is the capital of France?",
+   "n_partials": 4,
+   "reply": "Paris.",
+   "tts_providers": [
+    "kokoro"
+   ],
+   "audio_streams": 1,
+   "streams_with_curves": 1,
+   "end_of_speech_to_first_audio_ms": 1145,
+   "server_marks_ms": {
+    "asr_done": 176,
+    "llm_start": 176,
+    "llm_first_token": 453,
+    "llm_done": 580,
+    "first_audio": 737
+   },
+   "errors": []
+  }
+ ]
+}

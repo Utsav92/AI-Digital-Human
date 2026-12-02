@@ -1,0 +1,27 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "AI Digital Human - real-time multimodal avatar",
+	"Modules": [
+		{ "Name": "DigitalHuman", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "DHWebSocketClient", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "DHAudioCapture", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "DHFacialAnimation", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "DHGestureController", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "DHAvatarController", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "AudioCapture", "Enabled": true },
+		{ "Name": "LiveLink", "Enabled": true },
+		{ "Name": "CommonUI", "Enabled": true },
+		{ "Name": "ControlRig", "Enabled": true },
+		{ "Name": "RigLogic", "Enabled": true },
+		{ "Name": "PoseSearch", "Enabled": true },
+		{ "Name": "StateTree", "Enabled": true },
+		{ "Name": "GameplayStateTree", "Enabled": true },
+		{ "Name": "MetaHumanCharacter", "Enabled": true },
+		{ "Name": "MetaHumanSDK", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true }
+	]
+}

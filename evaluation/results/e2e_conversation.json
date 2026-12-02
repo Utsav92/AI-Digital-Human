@@ -1,0 +1,90 @@
+{
+ "scenario": "conversation",
+ "providers": {
+  "asr": {
+   "provider": "mlx_whisper",
+   "model": "mlx-community/whisper-large-v3-turbo"
+  },
+  "llm": {
+   "provider": "mlx",
+   "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+   "local": true
+  },
+  "tts": "kokoro",
+  "language": "en",
+  "vision": null,
+  "load_times": {
+   "asr_s": 0.84,
+   "llm_s": 1.88,
+   "tts_s": 3.08
+  }
+ },
+ "turns": [
+  {
+   "input_language": "en",
+   "input_text": "Hello, can you tell me one interesting fact about the moon?",
+   "input_mode": "speech",
+   "asr_text": "Hello, can you tell me one interesting fact about the moon?",
+   "n_partials": 5,
+   "reply": "The Moon doesn't have a solid surface like Earth—it's made mostly of rock and metal, and its far side has never been seen from Earth due to its permanent night side.",
+   "tts_providers": [
+    "kokoro"
+   ],
+   "audio_streams": 2,
+   "streams_with_curves": 2,
+   "end_of_speech_to_first_audio_ms": 1568,
+   "server_marks_ms": {
+    "asr_done": 185,
+    "llm_start": 185,
+    "llm_first_token": 355,
+    "llm_done": 829,
+    "first_audio": 1159
+   },
+   "errors": []
+  },
+  {
+   "input_language": "en",
+   "input_text": "How far away is it from the Earth?",
+   "input_mode": "speech",
+   "asr_text": "How far away is it from the earth?",
+   "n_partials": 3,
+   "reply": "The Moon is about 384,000 kilometers away from Earth—on average. That's roughly 30 times the Earth's diameter.",
+   "tts_providers": [
+    "kokoro"
+   ],
+   "audio_streams": 2,
+   "streams_with_curves": 2,
+   "end_of_speech_to_first_audio_ms": 1472,
+   "server_marks_ms": {
+    "asr_done": 256,
+    "llm_start": 256,
+    "llm_first_token": 446,
+    "llm_done": 877,
+    "first_audio": 1265
+   },
+   "errors": []
+  },
+  {
+   "input_language": "en",
+   "input_text": "And how long would it take to fly there?",
+   "input_mode": "speech",
+   "asr_text": "And how long would it take to fly there?",
+   "n_partials": 4,
+   "reply": "A spacecraft would take about 3 to 4 weeks to reach the Moon, depending on the route and technology used.",
+   "tts_providers": [
+    "kokoro"
+   ],
+   "audio_streams": 2,
+   "streams_with_curves": 2,
+   "end_of_speech_to_first_audio_ms": 1515,
+   "server_marks_ms": {
+    "asr_done": 177,
+    "llm_start": 177,
+    "llm_first_token": 469,
+    "llm_done": 819,
+    "first_audio": 1106
+   },
+   "errors": []
+  }
+ ]
+}
