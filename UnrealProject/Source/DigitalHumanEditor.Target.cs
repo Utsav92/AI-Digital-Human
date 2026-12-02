@@ -7,6 +7,6 @@ public class DigitalHumanEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.AddRange(new string[] { "DigitalHuman", "DHWebSocketClient", "DHAudioCapture", "DHFacialAnimation", "DHGestureController", "DHAvatarController" });
+		ExtraModuleNames.AddRange(new string[] { "DigitalHuman", "DHWebSocketClient", "DHAudioCapture", "DHFacialAnimation", "DHGestureController", "DHAvatarController", "DHEditor" });
 	}
 }

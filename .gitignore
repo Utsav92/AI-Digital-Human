@@ -18,3 +18,5 @@ UnrealProject/DerivedDataCache/
 UnrealProject/Plugins/*/Binaries/
 UnrealProject/Plugins/*/Intermediate/
 .DS_Store
+# Third-party Fab MetaHuman assets (licensed, ~1.5 GB): install with scripts/ue/install_metahuman.sh
+UnrealProject/Content/CharacterAssemblies/

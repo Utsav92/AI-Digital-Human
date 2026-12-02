@@ -31,7 +31,20 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "DigitalHuman") TObjectPtr<UDHGestureComponent> Gestures;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "DigitalHuman") TObjectPtr<UDHMicCaptureComponent> Mic;
 
-	/** Body skeletal mesh used for montages and for "turn toward" logic. Auto-found by tag "Body" if unset. */
+	/** The visible character (e.g. a placed BP_Vampire MetaHuman). Its "Body" component is used for
+	 *  montages and the head position; the avatar follows its transform. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DigitalHuman") TObjectPtr<AActor> CharacterActor;
+
+	/** Yaw (deg) from the actor's +X to where the character's face points. MetaHuman meshes face +Y, so 90. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DigitalHuman") float FacingYawOffset = 90.f;
+
+	/** World direction the character's face points (camera placement, gaze). */
+	UFUNCTION(BlueprintPure, Category = "DigitalHuman") FVector GetFacingDirection() const
+	{
+		return FRotator(0.f, GetActorRotation().Yaw + FacingYawOffset, 0.f).Vector();
+	}
+
+	/** Body skeletal mesh used for montages and for "turn toward" logic. Auto-found ("Body") if unset. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DigitalHuman") TObjectPtr<USkeletalMeshComponent> BodyMesh;
 
 	/** Connect to the backend automatically at BeginPlay. */
@@ -67,6 +80,12 @@ private:
 	UFUNCTION() void HandleBodyCommand(FName Action, FName Name, const FString& ParamsJson);
 	AActor* FindInterest(FName Tag) const;
 
+	void LogDiagnostics();
+	/** Point every MetaHuman Live Link anim instance on the character at our face subject.
+	 *  Returns how many instances were updated (0 until the anim instances exist). */
+	int32 ApplyLiveLinkSubject();
+	bool bSubjectApplied = false;
+	double DiagnosticsAt = -1.0;
 	TWeakObjectPtr<AActor> LookTarget;
 	TOptional<FVector> MoveTarget;
 };

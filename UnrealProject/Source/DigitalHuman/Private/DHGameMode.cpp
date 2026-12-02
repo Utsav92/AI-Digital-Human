@@ -14,6 +14,8 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
+#include "UnrealClient.h"
+#include "ShaderCompiler.h"
 #include "Modules/ModuleManager.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, DigitalHuman, "DigitalHuman");
@@ -48,7 +50,8 @@ void ADHViewerPawn::Tick(float Dt)
 	ADHAvatar* A = FindAvatar();
 	if (!A) return;
 	const FVector Base = A->GetActorLocation();
-	const FVector Fwd = A->GetActorForwardVector();
+	const FVector Fwd = A->GetFacingDirection();
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
 	const FVector Eye = Base + FVector(0, 0, 165); // MetaHuman eye height is ~160-170 cm
 	FVector Loc;
 	switch (Mode)
@@ -57,10 +60,10 @@ void ADHViewerPawn::Tick(float Dt)
 		Loc = Eye + Fwd * FirstPersonDistance;
 		break;
 	case EDHCameraMode::ThirdPerson:
-		Loc = Base + FRotator(0, A->GetActorRotation().Yaw + OrbitYaw, 0).RotateVector(FVector(OrbitDistance, 0, 0)) + FVector(0, 0, 150);
+		Loc = Base + FRotator(0, Fwd.Rotation().Yaw + OrbitYaw, 0).RotateVector(FVector(OrbitDistance, 0, 0)) + FVector(0, 0, 150);
 		break;
 	case EDHCameraMode::Cinematic:
-		Loc = Eye + Fwd * 75.f + A->GetActorRightVector() * (18.f * FMath::Sin(T * 0.12)) + FVector(0, 0, -4 + 3 * FMath::Sin(T * 0.09));
+		Loc = Eye + Fwd * 75.f + Right * (18.f * FMath::Sin(T * 0.12)) + FVector(0, 0, -4 + 3 * FMath::Sin(T * 0.09));
 		break;
 	}
 	const FVector Look = Mode == EDHCameraMode::ThirdPerson ? Base + FVector(0, 0, 120) : Eye - FVector(0, 0, 4);
@@ -139,12 +142,29 @@ void ADHGameMode::BeginPlay()
 		}
 	}
 	if (bSelfTest) SelfTestStart = FPlatformTime::Seconds();
+	FParse::Value(FCommandLine::Get(), TEXT("DHShot="), ShotPath);
+	FParse::Value(FCommandLine::Get(), TEXT("DHShots="), ShotsWanted);
+	NextShotAt = FPlatformTime::Seconds() + 12.0;
 }
 
 void ADHGameMode::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (bSelfTest) RunSelfTest(Dt);
+	if (!ShotPath.IsEmpty() && ShotsTaken < ShotsWanted)
+	{
+		TActorIterator<ADHAvatar> It(GetWorld());
+		const bool bMidSpeech = It && It->Face->GetCurve(TEXT("jawOpen")) > 0.22f;
+		const double Now = FPlatformTime::Seconds();
+		if ((bSelfTest && bMidSpeech && Now >= NextShotAt - 12.0 + 0.4 * ShotsTaken) || (!bSelfTest && Now >= NextShotAt))
+		{
+			FString P = ShotsWanted > 1 ? FPaths::GetBaseFilename(ShotPath, false) + FString::Printf(TEXT("_%d.png"), ShotsTaken) : ShotPath;
+			FScreenshotRequest::RequestScreenshot(P, false, false);
+			UE_LOG(LogDHGame, Display, TEXT("DH_SHOT requested %s (jawOpen=%.2f)"), *P, It ? It->Face->GetCurve(TEXT("jawOpen")) : -1.f);
+			++ShotsTaken;
+			NextShotAt = Now + 0.4;
+		}
+	}
 }
 
 void ADHGameMode::RunSelfTest(float Dt)
@@ -156,9 +176,10 @@ void ADHGameMode::RunSelfTest(float Dt)
 	const double Now = FPlatformTime::Seconds();
 	auto Finish = [&](bool bPass, const FString& Why)
 	{
-		UE_LOG(LogDHGame, Display, TEXT("DH_SELFTEST %s: %s | audio_chunks=%d curve_tracks=%d finished_streams=%d max_jawOpen=%.3f max_blink=%.3f first_audio_after_send_ms=%.0f"),
+		UE_LOG(LogDHGame, Display, TEXT("DH_SELFTEST %s: %s | audio_chunks=%d curve_tracks=%d finished_streams=%d max_jawOpen=%.3f max_blink=%.3f first_audio_after_send_ms=%.0f avg_fps=%.1f worst_frame_ms=%.1f frames=%d"),
 			bPass ? TEXT("PASS") : TEXT("FAIL"), *Why, AudioChunks, CurveTracks, FinishedStreams, MaxJaw, MaxBlink,
-			FirstAudioAt > 0 ? (FirstAudioAt - SentAt) * 1000.0 : -1.0);
+			FirstAudioAt > 0 ? (FirstAudioAt - SentAt) * 1000.0 : -1.0,
+			FpsFrames > 0 ? FpsFrames / (Now - FpsStart) : 0.0, WorstFrameMs, FpsFrames);
 		bSelfTest = false;
 		FGenericPlatformMisc::RequestExit(false);
 	};
@@ -169,11 +190,26 @@ void ADHGameMode::RunSelfTest(float Dt)
 		A->Speech->OnStreamFinished.AddLambda([this](int32) { ++FinishedStreams; });
 		SelfTestStage = 1;
 	}
+	// Wait for shader compilation so the capture shows final materials, not placeholders.
+	const int32 ShaderJobs = GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : 0;
+	if (SelfTestStage == 1 && ShaderJobs > 0)
+	{
+		static double LastLog = 0;
+		if (Now - LastLog > 10.0) { LastLog = Now; UE_LOG(LogDHGame, Display, TEXT("DH_SELFTEST waiting for %d shader jobs"), ShaderJobs); }
+		SelfTestStart = Now; // timeout counts from when shaders are done
+		return;
+	}
 	if (SelfTestStage == 1 && B->IsConnected() && !B->GetSessionId().IsEmpty())
 	{
 		B->SendTextInput(TEXT("Please greet me in one short sentence."));
 		SentAt = Now;
 		SelfTestStage = 2;
+	}
+	if (SelfTestStage >= 2)
+	{
+		if (FpsStart < 0) FpsStart = Now;
+		++FpsFrames;
+		WorstFrameMs = FMath::Max(WorstFrameMs, Dt * 1000.f);
 	}
 	MaxJaw = FMath::Max(MaxJaw, A->Face->GetCurve(TEXT("jawOpen")));
 	MaxBlink = FMath::Max(MaxBlink, A->Face->GetCurve(TEXT("eyeBlinkLeft")));

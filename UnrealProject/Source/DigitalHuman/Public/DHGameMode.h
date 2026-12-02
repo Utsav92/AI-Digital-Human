@@ -62,5 +62,11 @@ private:
 	int32 SelfTestStage = 0;
 	float MaxJaw = 0.f, MaxBlink = 0.f;
 	int32 AudioChunks = 0, CurveTracks = 0, FinishedStreams = 0;
-	double FirstAudioAt = -1.0, SentAt = -1.0;
+	double FirstAudioAt = -1.0, SentAt = -1.0, FpsStart = -1.0;
+	int32 FpsFrames = 0;
+	float WorstFrameMs = 0.f;
+	FString ShotPath; // -DHShot=<png>: capture a frame mid-speech (self-test) or after 12 s
+	bool bShotTaken = false;
+	int32 ShotsWanted = 1, ShotsTaken = 0;
+	double NextShotAt = 0.0;
 };

@@ -10,6 +10,10 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Features/IModularFeatures.h"
+#include "ILiveLinkClient.h"
+#include "LiveLinkTypes.h"
+#include "Animation/AnimInstance.h"
 #include "Kismet/GameplayStatics.h"
 #include "Modules/ModuleManager.h"
 #include "Serialization/JsonReader.h"
@@ -49,7 +53,7 @@ void ADHAvatar::BeginPlay()
 	if (!BodyMesh)
 	{
 		TArray<USkeletalMeshComponent*> Meshes;
-		GetComponents(Meshes);
+		if (CharacterActor) CharacterActor->GetComponents(Meshes); else GetComponents(Meshes);
 		for (USkeletalMeshComponent* M : Meshes)
 		{
 			if (M->ComponentHasTag(TEXT("Body")) || M->GetFName() == TEXT("Body")) { BodyMesh = M; break; }
@@ -90,6 +94,68 @@ void ADHAvatar::BeginPlay()
 		if (UDHBackendSubsystem* BB = Weak->GetBackend()) BB->SendPlaybackFinished(Id);
 	});
 	if (bAutoConnect && !B->IsConnected()) B->Connect(BackendUrl);
+	DiagnosticsAt = FPlatformTime::Seconds() + 3.0;
+}
+
+int32 ADHAvatar::ApplyLiveLinkSubject()
+{
+	if (!CharacterActor) return 0;
+	int32 N = 0;
+	TArray<USkeletalMeshComponent*> Meshes;
+	CharacterActor->GetComponents(Meshes);
+	for (USkeletalMeshComponent* M : Meshes)
+	{
+		UAnimInstance* AI = M->GetAnimInstance();
+		if (!AI) continue;
+		for (TFieldIterator<FStructProperty> It(AI->GetClass()); It; ++It)
+		{
+			// MetaHuman ABP_MH_LiveLink exposes the face subject as LLink_Face_Subj (FLiveLinkSubjectName).
+			if (It->Struct == FLiveLinkSubjectName::StaticStruct() && It->GetName().Contains(TEXT("Face_Subj")))
+			{
+				FLiveLinkSubjectName* V = It->ContainerPtrToValuePtr<FLiveLinkSubjectName>(AI);
+				UE_LOG(LogDHAvatar, Display, TEXT("DH_DIAG set %s.%s: '%s' -> '%s'"), *M->GetName(), *It->GetName(), *V->Name.ToString(), *Face->LiveLinkSubject.ToString());
+				V->Name = Face->LiveLinkSubject;
+				++N;
+			}
+		}
+	}
+	return N;
+}
+
+void ADHAvatar::LogDiagnostics()
+{
+	if (CharacterActor)
+	{
+		TArray<USkeletalMeshComponent*> Meshes;
+		CharacterActor->GetComponents(Meshes);
+		for (USkeletalMeshComponent* M : Meshes)
+		{
+			UAnimInstance* AI = M->GetAnimInstance();
+			UE_LOG(LogDHAvatar, Display, TEXT("DH_DIAG mesh %s anim_mode=%d anim_instance=%s leader=%s"), *M->GetName(), (int32)M->GetAnimationMode(),
+				AI ? *AI->GetClass()->GetName() : TEXT("none"), M->LeaderPoseComponent.IsValid() ? *M->LeaderPoseComponent->GetName() : TEXT("-"));
+			UE_LOG(LogDHAvatar, Display, TEXT("DH_DIAG   mesh_asset=%s postprocess=%s"), *GetNameSafe(M->GetSkeletalMeshAsset()),
+				M->GetPostProcessInstance() ? *M->GetPostProcessInstance()->GetClass()->GetName() : TEXT("none"));
+			if (AI && AI->GetClass()->ClassGeneratedBy)
+			{
+				for (TFieldIterator<FProperty> It(AI->GetClass(), EFieldIteratorFlags::ExcludeSuper); It; ++It)
+				{
+					FString V;
+					It->ExportTextItem_Direct(V, It->ContainerPtrToValuePtr<void>(AI), nullptr, nullptr, PPF_None);
+					if (!It->GetName().StartsWith(TEXT("AnimGraphNode_")) && !It->GetName().StartsWith(TEXT("__")))
+						UE_LOG(LogDHAvatar, Display, TEXT("DH_DIAG   prop %s : %s = %s"), *It->GetName(), *It->GetCPPType(), *V.Left(120));
+				}
+			}
+		}
+	}
+	if (IModularFeatures::Get().IsModularFeatureAvailable(ILiveLinkClient::ModularFeatureName))
+	{
+		ILiveLinkClient& C = IModularFeatures::Get().GetModularFeature<ILiveLinkClient>(ILiveLinkClient::ModularFeatureName);
+		for (const FLiveLinkSubjectKey& K : C.GetSubjects(true, true))
+		{
+			UE_LOG(LogDHAvatar, Display, TEXT("DH_DIAG livelink subject %s role=%s enabled=%d"), *K.SubjectName.ToString(),
+				*GetNameSafe(C.GetSubjectRole_AnyThread(K.SubjectName).Get()), C.IsSubjectEnabled(K, true));
+		}
+	}
 }
 
 void ADHAvatar::SetMicEnabled(bool bEnabled)
@@ -186,6 +252,9 @@ bool ADHAvatar::ExecuteCommand(FName Action, FName Name, const FString& ParamsJs
 void ADHAvatar::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (!bSubjectApplied) bSubjectApplied = ApplyLiveLinkSubject() > 0;
+	if (DiagnosticsAt > 0 && FPlatformTime::Seconds() > DiagnosticsAt) { DiagnosticsAt = -1; LogDiagnostics(); }
+	if (CharacterActor && !MoveTarget) SetActorTransform(CharacterActor->GetActorTransform());
 	// keep the face state in sync with what is actually audible
 	if (Speech->IsSpeaking()) Face->SetInteractionState(EDHInteractionState::Speaking);
 	else if (UDHBackendSubsystem* B = GetBackend()) Face->SetInteractionState(B->GetState());
@@ -196,8 +265,9 @@ void ADHAvatar::Tick(float DeltaSeconds)
 	else if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0)) Target = Cam->GetCameraLocation();
 	else Target = GetActorLocation() + GetActorForwardVector() * 200.f;
 	const FVector Head = BodyMesh && BodyMesh->DoesSocketExist(TEXT("head")) ? BodyMesh->GetSocketLocation(TEXT("head")) : GetActorLocation() + FVector(0, 0, 160);
-	const FVector Local = GetActorTransform().InverseTransformVectorNoScale((Target - Head).GetSafeNormal());
-	const FRotator R = Local.Rotation();
+	// gaze angles relative to the face direction, not the actor's +X
+	const FTransform FaceFrame(FRotator(0.f, GetActorRotation().Yaw + FacingYawOffset, 0.f), GetActorLocation());
+	const FRotator R = FaceFrame.InverseTransformVectorNoScale((Target - Head).GetSafeNormal()).Rotation();
 	Face->SetGazeTarget(FMath::Clamp(R.Yaw, -35.f, 35.f), FMath::Clamp(R.Pitch, -25.f, 25.f));
 
 	// simple walk-to (navigation/motion matching come with the locomotion phase)
@@ -208,8 +278,10 @@ void ADHAvatar::Tick(float DeltaSeconds)
 		if (To.Size() < 60.f) MoveTarget.Reset();
 		else
 		{
-			SetActorRotation(FMath::RInterpTo(GetActorRotation(), To.Rotation(), DeltaSeconds, 4.f));
-			AddActorWorldOffset(To.GetSafeNormal() * WalkSpeed * DeltaSeconds);
+			AActor* Mover = CharacterActor ? CharacterActor.Get() : this;
+			Mover->SetActorRotation(FMath::RInterpTo(Mover->GetActorRotation(), To.Rotation(), DeltaSeconds, 4.f));
+			Mover->AddActorWorldOffset(To.GetSafeNormal() * WalkSpeed * DeltaSeconds);
+			SetActorTransform(Mover->GetActorTransform());
 		}
 	}
 }

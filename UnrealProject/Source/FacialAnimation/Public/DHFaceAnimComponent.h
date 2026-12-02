@@ -30,7 +30,7 @@ public:
 
 	/** Global multiplier on lip-sync curves (some faces need a little more or less mouth). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DigitalHuman|Face", meta = (ClampMin = 0, ClampMax = 2))
-	float LipSyncGain = 1.0f;
+	float LipSyncGain = 1.7f; // tuned on the Vampire: 1.0 peaked at jawOpen 0.18, visibly under-articulated
 
 	/** Seconds to blend lip-sync in/out at utterance boundaries. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DigitalHuman|Face")
@@ -99,4 +99,5 @@ private:
 	float GazeYaw = 0.f, GazePitch = 0.f;
 	float HeadYaw = 0.f, HeadPitch = 0.f, HeadRoll = 0.f, NodPhase = -1.f, ShakePhase = -1.f;
 	FRandomStream Rng;
+	TMap<FName, float> ForcedCurves; // -DHForceCurves=jawOpen:1,eyeBlinkLeft:1 (debug/verification only)
 };

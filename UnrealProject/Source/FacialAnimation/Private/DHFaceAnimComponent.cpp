@@ -5,6 +5,7 @@
 #include "Features/IModularFeatures.h"
 #include "ILiveLinkClient.h"
 #include "LiveLinkTypes.h"
+#include "Misc/CommandLine.h"
 #include "Modules/ModuleManager.h"
 #include "Roles/LiveLinkBasicRole.h"
 
@@ -86,6 +87,18 @@ void UDHFaceAnimComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	Rng.GenerateNewSeed();
+	FString Force;
+	if (FParse::Value(FCommandLine::Get(), TEXT("DHForceCurves="), Force, false))
+	{
+		TArray<FString> Pairs;
+		Force.ParseIntoArray(Pairs, TEXT(","));
+		for (const FString& P : Pairs)
+		{
+			FString K, V;
+			if (P.Split(TEXT(":"), &K, &V)) ForcedCurves.Add(FName(*K), FCString::Atof(*V));
+		}
+		UE_LOG(LogTemp, Display, TEXT("DH face: forcing %d curves (verification mode)"), ForcedCurves.Num());
+	}
 	if (bPublishLiveLink && IModularFeatures::Get().IsModularFeatureAvailable(ILiveLinkClient::ModularFeatureName))
 	{
 		ILiveLinkClient& Client = IModularFeatures::Get().GetModularFeature<ILiveLinkClient>(ILiveLinkClient::ModularFeatureName);
@@ -276,6 +289,8 @@ void UDHFaceAnimComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 
 	// 3) life: blinks, gaze, head
 	UpdateLife(Dt);
+
+	for (const TPair<FName, float>& F : ForcedCurves) Curves.FindOrAdd(F.Key) = F.Value;
 
 	if (LiveLinkSource)
 	{
